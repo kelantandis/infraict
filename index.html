@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="app-url" content="<?= appUrl ?>">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  <style>
+    /* --- CORE STYLES --- */
+    * { box-sizing: border-box; }
+    body { font-family: 'Roboto', sans-serif; background-color: #647bff; margin: 0; padding: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+
+    /* --- LOGIN --- */
+    #login-view { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+    .login-header { color: white; font-family: 'Roboto', sans-serif; font-weight: 900; font-size: 28px; text-align: center; margin-bottom: 30px; text-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 600px; }
+    .login-card { background-color: white; width: 100%; max-width: 400px; padding: 40px 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); display: flex; flex-direction: column; gap: 20px; }
+    .input-group { position: relative; width: 100%; }
+    .input-group .material-symbols-outlined { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #647bff; pointer-events: none; }
+    .login-input { width: 100%; padding: 12px 20px 12px 50px; font-size: 16px; border: 1px solid #e0e0e0; border-radius: 50px; background-color: #f5f7fa; outline: none; transition: all 0.3s ease; appearance: none; font-family: 'Roboto', sans-serif; color: #333; }
+    .login-input:focus { background-color: #fff; border-color: #647bff; box-shadow: 0 0 0 3px rgba(100, 123, 255, 0.1); }
+    .select-wrapper::after { content: 'arrow_drop_down'; font-family: 'Material Symbols Outlined'; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: #888; pointer-events: none; }
+    .btn-login { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; color: white; background-color: #647bff; border: none; border-radius: 50px; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 10px rgba(100, 123, 255, 0.3); transition: transform 0.2s, box-shadow 0.2s; }
+    .btn-login:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(100, 123, 255, 0.4); }
+    .btn-login:disabled { background-color: #ccc; cursor: not-allowed; box-shadow: none; transform: none; }
+    #login-status { text-align: center; font-size: 14px; min-height: 20px; }
+    .text-error { color: #dc3545; } .text-success { color: #28a745; }
+
+    /* --- LAYOUT STRUCTURE --- */
+    #dashboard-view { display: none; width: 100%; height: 100%; background-color: #f8f9fa; position: relative; }
+    
+    .dashboard-header-bar { 
+      background-color: #fff; padding: 10px 20px; border-bottom: 1px solid #eee; 
+      display: flex; justify-content: space-between; align-items: center; 
+      position: absolute; top: 0; left: 0; width: 100%; z-index: 90; 
+      height: 70px; /* FIXED HEIGHT */
+      box-shadow: 0 4px 15px rgba(0,0,0,0.05); 
+    }
+
+    .content-scroll-area { 
+      position: absolute; 
+      top: 70px; /* STARTS AFTER HEADER */
+      bottom: 0; width: 100%; overflow-y: auto; 
+      padding-top: 20px; padding-bottom: 100px; 
+      background-color: #f0f2f5; 
+    }
+
+    .app-section { display: none; animation: fadeIn 0.3s ease; }
+    .app-section.active-section { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* --- DASHBOARD GRID & CONTENT --- */
+    #section-home { display: none; width: 100%; height: auto; } /* Reset legacy styles */
+    
+    .dashboard-container {
+      padding: 0 20px;
+      width: 100%;
+      max-width: 100%;
+      margin: 0; /* REMOVED 700px MARGIN */
+      box-sizing: border-box;
+    }
+
+    #dashboard-content {
+      display: grid;
+      /* RESPONSIVE GRID: Fits columns automatically (min width 320px) */
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+      padding-bottom: 40px;
+    }
+
+    /* Mobile override for grid */
+    @media (max-width: 767px) {
+      #dashboard-content { grid-template-columns: 1fr; }
+    }
+
+    /* Find this part in your CSS and update it */
+    #dashboard-loading {
+      min-height: 80vh;
+      display: flex; /* REMOVED !important */
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #888;
+      text-align: center;
+      /* Ensure it is hidden by default in CSS if you like, 
+        but JS usually handles the toggling. */
+    }
+
+    /* --- DISTRICT VIEW: CLINIC GRID CARDS --- */
+    .clinic-grid-card {
+      background: white;
+      border-radius: 12px;
+      border: 1px solid #e0e0e0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      height: 100%; /* Fill the grid height */
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+    }
+
+    .clinic-grid-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 20px rgba(100, 123, 255, 0.15);
+      border-color: #b0b8ff;
+    }
+
+    .grid-card-header {
+      margin-bottom: 15px;
+    }
+
+    .grid-card-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #333;
+      margin-bottom: 5px;
+      
+      /* --- FIX: Limit to 2 lines & Add Spacing --- */
+      display: -webkit-box;
+      -webkit-line-clamp: 2;      /* Limit text to 2 rows */
+      -webkit-box-orient: vertical;
+      overflow: hidden;           /* Hide text beyond 2 rows */
+      padding-right: 60px;        /* Right padding prevents touching the big number */
+      position: relative;         /* Needed for z-index */
+      z-index: 2;                 /* Ensures text sits ON TOP of the big number */
+    }
+
+    .grid-card-pic {
+      font-size: 12px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .grid-card-footer {
+      margin-top: auto; /* Pushes footer to bottom */
+    }
+
+    /* Big Percentage Number */
+    .grid-big-percent {
+      font-size: 24px;
+      font-weight: 900;
+      color: #647bff;
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      opacity: 0.2; /* Watermark style */
+    }
+
+    /* --- CLOSED CLINIC STYLES --- */
+.clinic-grid-card.card-closed {
+  background-color: #f0f0f0;
+  border-color: #ddd;
+  color: #999;
+}
+
+/* Grayscale effect for the content inside */
+.clinic-grid-card.card-closed .grid-card-header,
+.clinic-grid-card.card-closed .grid-card-footer,
+.clinic-grid-card.card-closed .grid-big-percent {
+  opacity: 0.3;
+  filter: grayscale(100%);
+  pointer-events: none; /* Prevent clicking elements inside */
+}
+
+/* The Text Overlay */
+.card-overlay {
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; justify-content: center; align-items: center;
+  background-color: rgba(255, 255, 255, 0.6); /* Semi-transparent white */
+  z-index: 10;
+  border-radius: 12px;
+}
+
+.overlay-text {
+  background-color: #333;
+  color: white;
+  padding: 8px 15px;
+  border-radius: 50px;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+    /* --- CARDS --- */
+    .district-card {
+      background: white; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      overflow: hidden; border: 1px solid #e0e0e0; height: fit-content;
+      transition: transform 0.2s;
+    }
+    .district-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+    
+    .district-header {
+      background-color: #fff; padding: 15px 20px; font-weight: 900; color: #647bff;
+      display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee;
+    }
+    
+    .clinic-list { padding: 0; margin: 0; list-style: none; display: block; max-height: 300px; overflow-y: auto; }
+    .clinic-item { padding: 12px 20px; border-bottom: 1px solid #f9f9f9; display: flex; flex-direction: column; gap: 6px; }
+    .clinic-item:last-child { border-bottom: none; }
+    .clinic-top-row { display: flex; justify-content: space-between; align-items: flex-start; }
+    .clinic-name { font-weight: 700; color: #333; font-size: 13px; }
+    .clinic-pic { font-size: 11px; color: #888; display: flex; align-items: center; gap: 4px; margin-top:2px; }
+    .district-stats { font-size: 11px; background: #647bff; color: white; padding: 3px 8px; border-radius: 10px; }
+    .percent-text { font-size: 11px; font-weight: 800; color: #333; }
+
+    /* Progress Bars */
+    .progress-container { width: 100%; background-color: #f0f0f0; border-radius: 10px; height: 6px; overflow: hidden; margin-top: 5px; }
+    .progress-bar { height: 100%; transition: width 0.5s ease; border-radius: 10px; }
+    .progress-low { background-color: #dc3545; }
+    .progress-mid { background-color: #ffc107; }
+    .progress-high { background-color: #28a745; }
+
+    /* --- FORM & NAVIGATION --- */
+    .floating-nav { position: fixed; background-color: #647bff; border-radius: 50px; display: flex; gap: 8px; padding: 5px; box-shadow: 0 4px 20px rgba(100, 123, 255, 0.4); z-index: 1000; left: 50%; transform: translateX(-50%); transition: all 0.3s ease; }
+    @media (min-width: 768px) { .floating-nav { top: 20px; } }
+    @media (max-width: 767px) { .floating-nav { bottom: 20px; } }
+    .nav-item { display: flex; align-items: center; justify-content: center; width: 50px; height: 50px; border-radius: 50%; cursor: pointer; transition: all 0.3s ease; color: white; }
+    .nav-item.active { background-color: white; color: #647bff; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+    .nav-item .material-symbols-outlined { font-size: 28px; }
+
+    /* Form Styles */
+    #main-form { max-width: 800px; margin: 0 auto; }
+    .form-section { background: white; margin-top: 15px; border-radius: 8px; border: 1px solid #eee; overflow: hidden; }
+    .form-section-static { padding: 20px; }
+    .form-section h2 { margin: 0; padding: 15px 20px; background: #fff; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; color: #333; }
+    .collapsible-content { padding: 20px; background: #fff; }
+    .form-row { margin-bottom: 15px; }
+    .form-row label { display: block; margin-bottom: 5px; font-weight: 600; color: #666; font-size: 13px; }
+    input[type="text"], input[type="number"], select { width: 100%; padding: 12px; font-size: 15px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; text-align: center; background: #fafafa; }
+    input:focus, select:focus { border-color: #647bff; background: #fff; outline: none; }
+    .form-row-grid { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 15px; }
+    .form-col { flex: 1; min-width: 140px; }
+    .form-col-center { width: 100%; display: flex; justify-content: center; margin-top: 15px; }
+    .form-col-center .form-row { width: 100%; max-width: 300px; text-align: center; }
+    
+    .input-error { border: 2px solid #dc3545 !important; background-color: #fff8f8 !important; }
+    .required-asterisk { color: #dc3545; font-weight: bold; margin-left: 4px; }
+    
+    #jumlahStaf, #jumlahKomputerKaunter, #jumlahKomputerRawatan, #jumlahKomputerKeseluruhan {
+      background-color: #8bafe9; color: #ffffff; font-weight: 700; border: 1px solid #647bff; 
+    }
+
+    /* Buttons */
+    .btn-logout { display: flex; align-items: center; gap: 5px; padding: 8px 16px; background-color: #dc3545; color: white; border: 1px solid #dc3545; border-radius: 50px; font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.3s ease; text-decoration: none; }
+    .btn-logout:hover { background-color: white; color: #dc3545; }
+    .logout-text { display: inline; }
+    @media (max-width: 767px) { .btn-logout .logout-text { display: none; } .btn-logout { border-radius: 50%; width: 40px; height: 40px; padding: 0; justify-content: center; } .btn-logout .material-symbols-outlined { margin: 0; font-size: 22px; } }
+    .header-clinic-select { padding: 8px 15px 8px 30px; border-radius: 50px; border: 1px solid #e0e0e0; background-color: #f0f4ff; color: #647bff; font-weight: 700; font-size: 14px; outline: none; cursor: pointer; appearance: none; min-width: 150px; max-width:250px; text-align: center; background-image: url('data:image/svg+xml;utf8,<svg fill="%23647bff" height="24" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10l5 5 5-5z"/></svg>'); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
+    
+    .btn-submit { width: 100%; padding: 12px; font-size: 16px; background-color: #28a745; color: white; border: none; border-radius: 50px; cursor: pointer; font-weight: 700; box-shadow: 0 4px 10px rgba(40, 167, 69, 0.3); }
+    .btn-submit:disabled { background-color: #ccc; box-shadow: none; }
+    .btn-hapus { background-color: #dc3545; color: white; width: 100%; padding: 12px; border:none; border-radius: 50px; font-weight: 700; cursor: pointer;}
+    .btn-secondary { background-color: #6c757d; color: white; width: 100%; padding: 12px; border:none; border-radius: 50px; font-weight: 600; cursor: pointer; }
+    
+    .device-group { display: none; border: 1px solid #e0e0e0; border-radius: 12px; padding: 20px; margin-top: 15px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+    .device-group h4 { margin-top: 0; color: #647bff; border-bottom: 2px solid #f0f4ff; padding-bottom: 10px; margin-bottom: 15px; }
+    .data-to-delete { background: #fff8f8; border: 1px dashed #dc3545; border-radius: 8px; padding: 10px 15px; margin-bottom: 15px; }
+    .help-icon { color: #647bff; cursor: pointer; font-size: 18px; vertical-align: bottom; margin-left: 5px; }
+    
+    select#statusKlinik { font-weight: bold; }
+    select#statusKlinik option[value="Aktif"] { color: #28a745; }
+    select#statusKlinik option[value="Ditutup Sementara (Renovasi)"] { color: #fd7e14; }
+    select#statusKlinik option[value="Ditutup Kekal"] { color: #dc3545; }
+
+    /* --- MODALS --- */
+    .modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(5px); }
+    .modal-content { background-color: #fefefe; margin: 5% auto; padding: 0; border: none; border-radius: 16px; width: 90%; max-width: 500px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.1); overflow: hidden; }
+    
+    .modal-header-banner { width: 100%; padding: 30px; display: flex; justify-content: center; align-items: center; background-color: #647bff; }
+    .modal-header-banner-warning { background-color: #dc3545 !important; }
+    .modal-header-banner-success { background-color: #28a745 !important; }
+    
+    .header-icon { color: white; font-size: 64px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    .modal-close-btn { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%; background: white; border: 1px solid #e0e0e0; display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 10; }
+    .modal-content h3 { margin-top: 24px; margin-bottom: 16px; text-align: center; font-weight: 900; padding: 0 24px; font-family: 'Roboto', sans-serif; }
+    .modal-content p, .modal-content ol { padding: 0 24px; line-height: 1.6; color: #333; }
+    .modal-content ol, .modal-content ul { padding-left: 40px; padding-right: 24px; margin-top: 5px; margin-bottom: 20px; text-align: left; }
+    .modal-content li { margin-bottom: 8px; line-height: 1.5; }
+    
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <div id="login-view">
+    <div class="login-header">Senarai Semak Ketersediaan Infrastruktur ICT Pergigian Kelantan</div>
+    <div class="login-card">
+      <div class="input-group select-wrapper">
+        <span class="material-symbols-outlined">location_on</span>
+        <select id="login-daerah" class="login-input">
+          <option value="" disabled selected>Pilih Daerah</option>
+          <option value="Kota Bharu">Kota Bharu</option>
+          <option value="Bachok">Bachok</option>
+          <option value="Gua Musang">Gua Musang</option>
+          <option value="Jeli">Jeli</option>
+          <option value="Kuala Krai">Kuala Krai</option>
+          <option value="Machang">Machang</option>
+          <option value="Pasir Mas">Pasir Mas</option>
+          <option value="Pasir Puteh">Pasir Puteh</option>
+          <option value="Tanah Merah">Tanah Merah</option>
+          <option value="Tumpat">Tumpat</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <span class="material-symbols-outlined">lock</span>
+        <input type="password" id="login-password" class="login-input" placeholder="Kata Laluan">
+      </div>
+      <button id="btn-verify" class="btn-login" onclick="verifyAndLoadClinics()">Log Masuk</button>
+      <div id="login-status"></div>
+    </div>
+  </div>
+
+  <div id="dashboard-view">
+    <div class="floating-nav">
+      <div class="nav-item active" id="nav-home" onclick="switchTab('home')"><span class="material-symbols-outlined">home</span></div>
+      <div class="nav-item" id="nav-form" onclick="switchTab('form')"><span class="material-symbols-outlined">assignment</span></div>
+    </div>
+    
+    <div class="dashboard-header-bar">
+      <button class="btn-logout" onclick="logoutApp()">
+        <span class="material-symbols-outlined">logout</span>
+        <span class="logout-text">Log Keluar</span>
+      </button>
+      <select id="header-clinic-select" class="header-clinic-select" onchange="onHeaderClinicChange()">
+        <option value="" disabled selected>Pilih Klinik</option>
+      </select>
+    </div>
+
+    <div class="content-scroll-area">
+      <div id="section-home" class="app-section active-section">
+  <div class="dashboard-container">
+
+    <div id="dashboard-loading" style="text-align:center; padding: 40px; color: #888;">
+      <span class="material-symbols-outlined" style="font-size:48px; animation: spin 1s linear infinite;">sync</span>
+      <p>Sedang memuatkan data semua klinik...</p>
+    </div>
+
+    <div id="dashboard-content"></div>
+  </div>
+</div>
+
+<style>
+@keyframes spin { 100% { transform: rotate(360deg); } }
+</style>
+
+      <div id="section-kemaskini" class="app-section">
+        <form id="main-form" onsubmit="handleFormSubmit(event)">
+          <input type="hidden" id="daerahName" name="daerahName">
+          <input type="hidden" id="clinicName" name="clinicName">
+          
+          <div id="data-container" style="padding: 20px;">
+            
+            <div class="form-section form-section-static" style="margin-bottom: 15px;">
+               <div class="form-row">
+                <label>STATUS KLINIK <span class="required-asterisk">*</span></label>
+                <select id="statusKlinik">
+                  <option value="">-- Sila Pilih --</option>
+                  <option value="Aktif">Aktif</option>
+                  <option value="Ditutup Sementara (Renovasi)">Ditutup Sementara (Renovasi)</option>
+                  <option value="Ditutup Kekal">Ditutup Kekal</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="sec-perjawatan" class="form-section">
+              <h2 class="collapsible-header">Perjawatan <span class="material-symbols-outlined">arrow_drop_down</span></h2>
+              <div class="collapsible-content">
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>Pakar Pergigian</label><input type="number" id="pakarPergigian" class="staff-count small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>Pegawai (Tetap)</label><input type="number" id="pegawaiTetap" class="staff-count small-input"></div></div>
+                </div>
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>Pegawai (Kontrak)</label><input type="number" id="pegawaiKontrak" class="staff-count small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>Juruterapi</label><input type="number" id="juruterapi" class="staff-count small-input"></div></div>
+                </div>
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>Juruteknologi</label><input type="number" id="juruteknologi" class="staff-count small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>PPK (Tetap)</label><input type="number" id="pppTetap" class="staff-count small-input"></div></div>
+                </div>
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>PPK (Kontrak)</label><input type="number" id="pppKontrak" class="staff-count small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>PPK Kesihatan (Tetap)</label><input type="number" id="ppkTetap" class="staff-count small-input"></div></div>
+                </div>
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>PPK Kesihatan (Kontrak)</label><input type="number" id="ppkKontrak" class="staff-count small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>PT (P/O)</label><input type="number" id="pembantuTadbir" class="staff-count small-input"></div></div>
+                </div>
+                <div class="form-col-center">
+                  <div class="form-row"><label>Jumlah Keseluruhan Staf</label><input type="text" id="jumlahStaf" readonly class="small-input"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="sec-kaunter" class="form-section">
+              <h2 class="collapsible-header">Kaunter <span class="material-symbols-outlined">arrow_drop_down</span></h2>
+              <div class="collapsible-content">
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>Bilangan MyKad Reader</label><input type="number" id="bilMyKadReader" class="counter-device-count small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>Bilangan Laptop</label><input type="number" id="bilLaptopKaunter" class="counter-device-count small-input"></div></div>
+                </div>
+                
+                <div id="container-laptopKaunter"></div>
+
+                <div class="form-col-center" style="margin-top:20px;"><div class="form-row"><label>Bilangan Desktop</label><input type="number" id="bilDesktopKaunter" class="counter-device-count small-input"></div></div>
+                
+                <div id="container-desktopKaunter"></div>
+
+                <div class="form-col-center" style="margin-top:20px;"><div class="form-row"><label>JUMLAH KOMPUTER KAUNTER</label><input type="text" id="jumlahKomputerKaunter" readonly class="small-input"></div></div>
+              </div>
+            </div>
+
+            <div id="sec-rawatan" class="form-section">
+              <h2 class="collapsible-header">Bilik Rawatan <span class="material-symbols-outlined">arrow_drop_down</span></h2>
+              <div class="collapsible-content">
+                <div class="form-row-grid">
+                  <div class="form-col col-text-center"><div class="form-row"><label>Bilangan DCCU</label><input type="number" id="bilDCCU" class="small-input"></div></div>
+                  <div class="form-col col-text-center"><div class="form-row"><label>Bilangan Laptop</label><input type="number" id="bilLaptopRawatan" class="treatment-device-count small-input"></div></div>
+                </div>
+                
+                <div id="container-laptopRawatan"></div>
+
+                <div class="form-col-center" style="margin-top:20px;"><div class="form-row"><label>Bilangan Desktop</label><input type="number" id="bilDesktopRawatan" class="treatment-device-count small-input"></div></div>
+                
+                <div id="container-desktopRawatan"></div>
+
+                <div class="form-col-center" style="margin-top:20px;">
+                  <div class="form-row"><label>Jum. Komp. Rawatan</label><input type="text" id="jumlahKomputerRawatan" readonly class="small-input"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h2 class="collapsible-header">Maklumat PIC <span class="material-symbols-outlined">arrow_drop_down</span></h2>
+              <div class="collapsible-content">
+                <div class="form-row">
+                  <label>Nama Penuh PIC <span class="required-asterisk">*</span></label>
+                  <input type="text" id="namaPIC" style="text-align:left;">
+                </div>
+                <div class="form-row">
+                  <label>No. Telefon <span class="required-asterisk">*</span></label>
+                  <input type="text" id="noTelPIC">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-col-center" style="margin-top: 40px; margin-bottom: 10px;">
+              <div class="form-row" style="max-width: 100%;">
+                <label style="font-size: 16px; color: #333; margin-bottom: 10px;">
+                  Jumlah Komputer Keseluruhan di <span id="lbl-dynamic-clinic" style="color: #647bff; font-weight: 900;">...</span>
+                </label>
+                <input type="text" id="jumlahKomputerKeseluruhan" readonly class="small-input" style="font-size: 20px; padding: 15px; width: 150px;">
+              </div>
+            </div>
+
+            <div style="padding: 20px 0;">
+              <button type="submit" id="submit-button" class="btn btn-submit">HANTAR DATA</button>
+              <div id="status"></div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="clinic-modal" class="modal"><div class="modal-content"><button class="modal-close-btn" id="clinic-modal-close"><span class="material-symbols-outlined">close_small</span></button>
+  <div class="modal-header-banner">
+  <span class="material-symbols-outlined header-icon">info</span>
+  </div>
+  <h3>Sila Pilih Klinik</h3><p style="text-align:center; padding:0 20px;">Anda perlu memilih klinik sebelum mengisi borang.</p><div style="padding:0 20px 20px 20px;"><div class="input-group select-wrapper"><span class="material-symbols-outlined">local_hospital</span><select id="modal-clinic-select" class="login-input" style="border:1px solid #ccc;"><option value="" disabled selected>Senarai Klinik</option></select></div><button id="btn-confirm-clinic" class="btn-login" style="margin-top:15px;" onclick="confirmClinicFromModal()">PILIH</button></div></div></div>
+  
+    <div id="warning-modal" class="modal">
+    <div class="modal-content">
+      <button class="modal-close-btn" id="warning-modal-close">
+        <span class="material-symbols-outlined">close_small</span>
+      </button>
+      <div class="modal-header-banner modal-header-banner-warning">
+        <span class="material-symbols-outlined header-icon">warning</span>
+      </div>
+      <h3>Padam Data Sedia Ada?</h3>
+      <p style="text-align: center; padding: 0 24px 16px 24px;">Anda telah mengurangkan bilangan peranti. Data berikut akan dipadam secara kekal:</p>
+      <div id="warning-modal-data" style="padding:0 20px;"></div>
+      <div style="padding:20px;">
+        <button id="warning-modal-hapus" class="btn btn-hapus">HAPUS DATA</button>
+      </div>
+    </div>
+  </div>
+
+      <div id="success-modal" class="modal">
+      <div class="modal-content">
+        <div class="modal-header-banner modal-header-banner-success">
+          <span class="material-symbols-outlined header-icon">check</span>
+        </div>
+        <h3>Berjaya!</h3>
+        <div style="padding:20px;">
+          <button id="success-modal-reload" class="btn btn-submit" style="margin-bottom:10px">Kemaskini Data Lain</button>
+          <button id="success-modal-close" class="btn btn-secondary">Tutup</button>
+        </div>
+      </div>
+    </div>
+
+  <div id="help-modal" class="modal">
+    <div class="modal-content">
+      <button type="button" class="modal-close-btn" id="help-modal-close"><span class="material-symbols-outlined">close_small</span></button>
+      <div class="modal-header-banner">
+        <span class="material-symbols-outlined header-icon">info</span>
+      </div>
+      <h3>Cara Menguji Kelajuan Internet Menggunakan Fast.com</h3>
+      <ol>
+        <li>Buka pelayar internet (Chrome, Safari, Firefox atau lain-lain).</li>
+        <li>Layari laman web: <a href="https://fast.com" target="_blank" rel="noopener noreferrer">https://fast.com</a></li>
+        <li>Paparan ujian kelajuan akan bermula secara automatik.</li>
+        <li>Klik "Show more" untuk dapatkan kelajuan 'upload'.</li>
+        <li>Tunggu sehingga keputusan dipaparkan dalam unit Mbps.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="hostname-modal" class="modal">
+    <div class="modal-content">
+      <button type="button" class="modal-close-btn" id="hostname-modal-close"><span class="material-symbols-outlined">close_small</span></button>
+      <div class="modal-header-banner">
+        <span class="material-symbols-outlined header-icon">info</span>
+      </div>
+      <h3>Cara Mencari Hostname (Nama PC/Laptop)</h3>
+      <p><b>Untuk Windows 10/11:</b></p>
+      <ol>
+        <li>Klik 'Start' (Logo Windows).</li>
+        <li>Taip `cmd` dan tekan 'Enter' untuk buka 'Command Prompt'.</li>
+        <li>Dalam tetingkap hitam, taip `hostname` dan tekan 'Enter'.</li>
+        <li>Nama yang dipaparkan (cth: `DESKTOP-ABC123`) adalah hostname anda.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="connection-modal" class="modal">
+    <div class="modal-content">
+      <button type="button" class="modal-close-btn" id="connection-modal-close"><span class="material-symbols-outlined">close_small</span></button>
+      <div class="modal-header-banner">
+        <span class="material-symbols-outlined header-icon">info</span>
+      </div>
+      <h3>Perbezaan Sambungan Internet</h3>
+      <p><b>Kabel Fizikal (Ethernet)</b></p>
+      <p>Ini adalah sambungan berwayar menggunakan kabel LAN. Ia selalunya lebih laju dan stabil.</p>
+      <p>Kabel LAN (selalunya berwarna kelabu, kuning, atau biru di Malaysia):</p>
+      <img src="https://lh3.googleusercontent.com/d/1XRh5RKgJW1oTo4OTUS6-uWEXRNY-wtQJ" alt="Contoh Kabel LAN" class="modal-image">
+      <p>Ikon di komputer (taskbar) anda akan kelihatan seperti ini:</p>
+      <img src="https://lh3.googleusercontent.com/d/1MCHLGpaAgZ4FYTtY3A0K6a1QNGn8jFC1" alt="Ikon LAN" class="modal-image">
+      <hr style="margin: 20px 0;">
+      <p><b>Tanpa Wayar (Wifi)</b></p>
+      <p>Ini adalah sambungan tanpa wayar. Ikon di komputer (taskbar) anda akan kelihatan seperti ini:</p>
+      <img src="https://lh3.googleusercontent.com/d/1ELVemkZgDZhZphpov3KHktEV8QHiO5pF" alt="Ikon Wifi" class="modal-image">
+    </div>
+  </div>
+
+  <div id="validation-modal" class="modal">
+    <div class="modal-content">
+      <button class="modal-close-btn" onclick="document.getElementById('validation-modal').style.display='none'">
+        <span class="material-symbols-outlined">close_small</span>
+      </button>
+      <div class="modal-header-banner modal-header-banner-warning">
+        <span class="material-symbols-outlined header-icon">warning</span>
+      </div>
+      <h3>Maklumat Tidak Lengkap</h3>
+      <p style="text-align:center; padding:0 20px;">Sila isi semua ruangan bertanda <span class="required-asterisk">*</span> :</p>
+      <ul style="list-style-type: none; padding: 0; text-align: center; margin-bottom: 20px; font-weight: bold; color: #333;">
+        <li>Status Klinik</li>
+        <li>Nama Penuh PIC</li>
+        <li>No. Telefon</li>
+      </ul>
+      <div style="padding:20px;">
+        <button class="btn-submit" onclick="document.getElementById('validation-modal').style.display='none'">OK, SAYA SEMAK SEMULA</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="unsaved-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header-banner modal-header-banner-warning">
+        <span class="material-symbols-outlined header-icon">save_as</span>
+      </div>
+      <h3>Data Belum Disimpan</h3>
+      <p style="text-align:center; padding:0 24px;">Data yang anda isi tidak akan dikemaskini.<br>Adakah anda ingin simpan terlebih dahulu?</p>
+      <div style="padding: 20px; display: flex; flex-direction: column; gap: 10px;">
+        <button id="btn-unsaved-simpan" class="btn-submit" style="background-color: #647bff;">SIMPAN</button>
+        <button id="btn-unsaved-buang" class="btn-hapus" style="background-color: #6c757d;">JANGAN SIMPAN</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- TEMPLATE GENERATOR ---
+    function generateDeviceHtml(type, count, labelPrefix) {
+      let html = '';
+      for (let i = 1; i <= count; i++) {
+        const ucType = type.charAt(0).toUpperCase() + type.slice(1);
+        html += `
+        <div class="device-group" id="group-${type}-${i}">
+          <h4>${labelPrefix} ${i}</h4>
+          <div class="form-row"><label>Hostname ${labelPrefix} ${i} <span class="material-symbols-outlined help-icon host-help-icon">help</span></label><input type="text" id="hostname${ucType}${i}"></div>
+          <div class="form-row"><label>Status Aset</label><select id="statusAset${ucType}${i}"><option value="">-- Sila Pilih --</option><option value="Berfungsi dan digunakan">Berfungsi dan digunakan</option><option value="Rosak dan perlu pembaikan">Rosak dan perlu pembaikan</option><option value="Hendak dilupuskan">Hendak dilupuskan</option><option value="Berfungsi tapi tidak digunakan">Berfungsi tapi tidak digunakan</option></select></div>
+          <div class="form-row"><label>Jenis Sambungan <span class="material-symbols-outlined help-icon conn-help-icon">help</span></label><select id="jenisSambungan${ucType}${i}"><option value="">-- Sila Pilih --</option><option value="Kabel fizikal (Ethernet)">Kabel fizikal (Ethernet)</option><option value="Tanpa wayar (Wifi)">Tanpa wayar (Wifi)</option></select></div>
+          <div class="form-row-grid"><div class="form-col"><div class="form-row"><label>Download (Mbps) <span class="material-symbols-outlined help-icon speed-help-icon">help</span></label><input type="number" step="0.01" id="download${ucType}${i}"></div></div><div class="form-col"><div class="form-row"><label>Upload (Mbps)</label><input type="number" step="0.01" id="upload${ucType}${i}"></div></div></div>
+          <div class="form-row"><label>Mempunyai Mesin Pencetak?</label><select id="adaPrinter${ucType}${i}"><option value="">-- Sila Pilih --</option><option value="Ada">Ada</option><option value="Tidak">Tidak</option></select></div>
+          <div class="form-row"><label>Status Mesin Pencetak</label><select id="statusPrinter${ucType}${i}"><option value="">-- Sila Pilih --</option><option value="Berfungsi dan digunakan">Berfungsi dan digunakan</option><option value="Rosak dan perlu pembaikan">Rosak dan perlu pembaikan</option><option value="Hendak dilupuskan">Hendak dilupuskan</option><option value="Berfungsi tapi tidak digunakan">Berfungsi tapi tidak digunakan</option></select></div>
+        </div>`;
+      }
+      return html;
+    }
+
+    // --- DATA CONFIGS ---
+    function generateFieldInfo(type) {
+      const ucType = type.charAt(0).toUpperCase() + type.slice(1);
+      const baseFields = ['hostname','statusAset','jenisSambungan','download','upload','adaPrinter','statusPrinter'];
+      return baseFields.map(f => ({ id: f + ucType, label: f }));
+    }
+    const fieldInfo = {
+      laptopKaunter: generateFieldInfo('laptopKaunter'),
+      desktopKaunter: generateFieldInfo('desktopKaunter'),
+      laptopRawatan: generateFieldInfo('laptopRawatan'),
+      desktopRawatan: generateFieldInfo('desktopRawatan')
+    };
+
+    let currentClinicList = [], previousSelectValue = null;
+    let isFormDirty = false;
+    let pendingNavigationAction = null; // Stores the function to run after saving/discarding
+
+    // --- NAVIGATION LOGIC (UPDATED) ---
+    function confirmNavigation(actionCallback) {
+      if (isFormDirty) {
+        // Store the intended action (e.g., switchTab or logout)
+        pendingNavigationAction = actionCallback;
+        // Show the new custom modal
+        document.getElementById('unsaved-modal').style.display = 'block';
+      } else {
+        // No changes, proceed immediately
+        actionCallback();
+      }
+    }
+
+    // Called when user clicks "JANGAN SIMPAN" in modal
+    function handleDiscardAndGo() {
+      isFormDirty = false;
+      document.getElementById('unsaved-modal').style.display = 'none';
+      if (pendingNavigationAction) {
+        pendingNavigationAction();
+        pendingNavigationAction = null;
+      }
+    }
+
+    // Called when user clicks "SIMPAN" in modal
+    function handleSaveAndGo() {
+      document.getElementById('unsaved-modal').style.display = 'none';
+      // We trigger the main submit button so it runs validation and saving logic
+      document.getElementById('submit-button').click();
+    }
+
+    function switchTab(tabName, force=false) {
+      const doSwitch = () => {
+          if(tabName === 'form' && !force && !document.getElementById('header-clinic-select').value) {
+            document.getElementById('clinic-modal').style.display = 'block'; return;
+          }
+          document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+          document.getElementById('nav-' + tabName).classList.add('active');
+          document.querySelectorAll('.app-section').forEach(el => { el.style.display = 'none'; el.classList.remove('active-section'); });
+          const target = document.getElementById('section-' + (tabName === 'form' ? 'kemaskini' : 'home'));
+          
+          // --- FIX HERE: Change 'flex' to 'block' ---
+          target.style.display = 'block'; 
+          // ------------------------------------------
+          
+          target.classList.add('active-section');
+      };
+      
+      if (document.getElementById('section-kemaskini').classList.contains('active-section') && tabName !== 'form') {
+        confirmNavigation(doSwitch);
+      } else {
+        doSwitch();
+      }
+    }
+
+    function handleStatusChange() {
+      const statusSelect = document.getElementById('statusKlinik');
+      const val = statusSelect.value;
+      
+      // IDs of sections to hide
+      const sectionsToHide = ['sec-perjawatan', 'sec-kaunter', 'sec-rawatan'];
+      const totalLabel = document.getElementById('jumlahKomputerKeseluruhan').closest('.form-row').parentElement; // Hide the Total label too if needed
+
+      if (val === 'Ditutup Sementara (Renovasi)' || val === 'Ditutup Kekal') {
+        // HIDE SECTIONS
+        sectionsToHide.forEach(id => {
+          const el = document.getElementById(id);
+          if(el) el.style.display = 'none';
+        });
+        if(totalLabel) totalLabel.style.display = 'none';
+      } else {
+        // SHOW SECTIONS
+        sectionsToHide.forEach(id => {
+          const el = document.getElementById(id);
+          if(el) el.style.display = 'block';
+        });
+        if(totalLabel) totalLabel.style.display = 'flex';
+      }
+    }
+
+    function logoutApp() { 
+        confirmNavigation(() => {
+            window.open(document.querySelector('meta[name="app-url"]').content, '_top'); 
+        });
+    }
+
+    function onHeaderClinicChange() {
+      const select = document.getElementById('header-clinic-select');
+      const clinicName = select.value;
+      
+      // --- FIX: Update hidden district field based on selection ---
+      const selectedOption = select.options[select.selectedIndex];
+      const realDistrict = selectedOption.getAttribute('data-district');
+      
+      if (realDistrict) {
+        document.getElementById('daerahName').value = realDistrict;
+      }
+      // -----------------------------------------------------------
+
+      const doChange = () => loadClinicData(clinicName);
+      
+      if(isFormDirty) {
+          confirmNavigation(doChange);
+      } else {
+          if(clinicName) loadClinicData(clinicName);
+      }
+    }
+
+    // --- STANDARD LOGIC ---
+    function verifyAndLoadClinics() {
+      const daerah = document.getElementById('login-daerah').value;
+      const pass = document.getElementById('login-password').value;
+      const status = document.getElementById('login-status');
+      const btnVerify = document.getElementById('btn-verify');
+      
+      if(!daerah || !pass) { status.innerHTML = '<span class="text-error">Sila lengkapkan info.</span>'; return; }
+      
+      status.innerHTML = 'Sedang mengesahkan...';
+      btnVerify.disabled = true;
+      
+      google.script.run.withSuccessHandler(data => {
+          btnVerify.disabled = false;
+          
+          // Check for error object or string
+          if(data.error || (Array.isArray(data) && data[0].startsWith('Error'))) { 
+             status.innerHTML = `<span class="text-error">${data.error || data[0]}</span>`; 
+          } else { 
+             // Login Success
+             currentClinicList = data; // 'data' is now the object { District: [Clinics] }
+             enterDashboard(daerah); 
+          }
+        }).withFailureHandler(e => { 
+           btnVerify.disabled = false; status.innerHTML = 'Ralat: ' + e.message; 
+        }).getClinicNames(daerah, pass);
+    }
+
+    function enterDashboard(daerah) {
+      // Set the visual Login District
+      document.getElementById('daerahName').value = daerah; 
+      
+      const hSel = document.getElementById('header-clinic-select');
+      const mSel = document.getElementById('modal-clinic-select');
+      
+      // Reset dropdowns
+      hSel.innerHTML = '<option value="" disabled selected>Pilih Klinik</option>';
+      mSel.innerHTML = '<option value="" disabled selected>Senarai Klinik</option>';
+      
+      // --- NEW: Generate Grouped Options ---
+      // Loop through each District in the object
+      for (const [districtName, clinics] of Object.entries(currentClinicList)) {
+        
+        // Create an <optgroup> for the District
+        const groupH = document.createElement('optgroup');
+        groupH.label = districtName;
+        
+        const groupM = document.createElement('optgroup');
+        groupM.label = districtName;
+
+        clinics.forEach(clinicName => {
+          // Header Select Option
+          const optH = new Option(clinicName, clinicName);
+          optH.setAttribute('data-district', districtName); // IMPORTANT: Remember the district
+          groupH.appendChild(optH);
+
+          // Modal Select Option
+          const optM = new Option(clinicName, clinicName);
+          optM.setAttribute('data-district', districtName);
+          groupM.appendChild(optM);
+        });
+
+        hSel.appendChild(groupH);
+        mSel.appendChild(groupM);
+      }
+      
+      document.getElementById('login-view').style.display = 'none';
+      document.getElementById('dashboard-view').style.display = 'block';
+      document.body.style.backgroundColor = '#ffffff'; 
+      
+      switchTab('home');
+      loadDashboardData(); 
+    }
+
+// --- DASHBOARD LOGIC ---
+    function loadDashboardData() {
+      // Center the spinner
+      document.getElementById('dashboard-loading').style.display = 'flex'; 
+      document.getElementById('dashboard-content').innerHTML = '';
+      
+      // --- UPDATE: Get current user and pass it to server ---
+      const currentUser = document.getElementById('daerahName').value;
+      google.script.run.withSuccessHandler(renderDashboard).getDashboardSummary(currentUser);
+      // -----------------------------------------------------
+    }
+
+    function renderDashboard(data) {
+      document.getElementById('dashboard-loading').style.display = 'none';
+      const container = document.getElementById('dashboard-content');
+      container.innerHTML = ''; 
+      
+      const currentUser = document.getElementById('daerahName').value;
+      const isDistrictView = (currentUser !== 'Admin'); 
+
+      if (Object.keys(data).length === 0) {
+        container.innerHTML = '<p style="text-align:center;">Tiada data dijumpai.</p>';
+        return;
+      }
+
+      if (isDistrictView) {
+        const districtName = Object.keys(data)[0];
+        const clinics = data[districtName];
+
+        clinics.forEach(c => {
+          let colorClass = 'progress-low';
+          if(c.percent > 5) colorClass = 'progress-mid';
+          if(c.percent > 99) colorClass = 'progress-high';
+
+          // --- LOGIC: CHECK STATUS ---
+          const isClosed = (c.status === 'Ditutup Sementara (Renovasi)' || c.status === 'Ditutup Kekal');
+          const statusText = (c.status === 'Ditutup Sementara (Renovasi)') ? 'Renovasi' : 'Ditutup Kekal';
+          
+          const card = document.createElement('div');
+          // Add 'card-closed' class if status is not Active
+          card.className = isClosed ? 'clinic-grid-card card-closed' : 'clinic-grid-card';
+
+          if (c.percent === 0 && !isClosed) {
+             card.style.border = '2px solid #dc3545'; 
+          }
+          
+          let overlayHtml = '';
+          if (isClosed) {
+            overlayHtml = `
+              <div class="card-overlay">
+                <span class="overlay-text">${statusText}</span>
+              </div>
+            `;
+          }
+
+          card.innerHTML = `
+            ${overlayHtml}
+            <div class="grid-big-percent">${c.percent}%</div>
+            <div class="grid-card-header">
+              <span class="grid-card-name">${c.name}</span>
+              <div class="grid-card-pic">
+                <span class="material-symbols-outlined" style="font-size:16px;">person</span>
+                ${c.pic}
+              </div>
+            </div>
+            <div class="grid-card-footer">
+              <div class="progress-container">
+                <div class="progress-bar ${colorClass}" style="width: ${c.percent}%"></div>
+              </div>
+              <div style="text-align:right; font-size:11px; margin-top:4px; font-weight:700; color:#888;">
+                Status: ${c.percent}%
+              </div>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      } else {
+        // ... (Admin View - Keep existing code) ...
+        // If you want to apply grey-out to Admin List items too, let me know.
+        // For now, I kept Admin View as the standard list.
+         for (const [district, clinics] of Object.entries(data)) {
+          // ... (Your existing Admin View Loop) ...
+           const card = document.createElement('div');
+          card.className = 'district-card';
+          
+          const totalPercent = clinics.reduce((sum, c) => sum + c.percent, 0);
+          const avgPercent = Math.round(totalPercent / clinics.length);
+          
+          const headerHtml = `
+            <div class="district-header">
+              <span>${district}</span>
+              <span class="district-stats">${clinics.length} Klinik | Avg: ${avgPercent}%</span>
+            </div>
+          `;
+          
+          let clinicsHtml = '<ul class="clinic-list">';
+          clinics.forEach(c => {
+            let colorClass = 'progress-low';
+            if(c.percent > 40) colorClass = 'progress-mid';
+            if(c.percent > 80) colorClass = 'progress-high';
+            
+            clinicsHtml += `
+              <li class="clinic-item">
+                <div class="clinic-top-row">
+                  <span class="clinic-name">${c.name}</span>
+                  <span class="percent-text">${c.percent}%</span>
+                </div>
+                <div class="clinic-pic">
+                  <span class="material-symbols-outlined" style="font-size:14px;">person</span>
+                  ${c.pic}
+                </div>
+                <div class="progress-container">
+                  <div class="progress-bar ${colorClass}" style="width: ${c.percent}%"></div>
+                </div>
+              </li>
+            `;
+          });
+          clinicsHtml += '</ul>';
+          
+          card.innerHTML = headerHtml + clinicsHtml;
+          container.appendChild(card);
+        }
+      }
+    }
+
+    // Accordion Toggle Function
+    function toggleDistrict(headerElement) {
+      const list = headerElement.nextElementSibling;
+      if (list.style.display === "block") {
+        list.style.display = "none";
+      } else {
+        list.style.display = "block";
+      }
+    }
+
+    function confirmClinicFromModal() { 
+      const select = document.getElementById('modal-clinic-select');
+      const clinicName = select.value;
+      
+      if(!clinicName) return alert("Sila pilih klinik."); 
+      
+      // --- FIX: Update hidden district field here too ---
+      const selectedOption = select.options[select.selectedIndex];
+      const realDistrict = selectedOption.getAttribute('data-district');
+      if (realDistrict) {
+        document.getElementById('daerahName').value = realDistrict;
+      }
+      // -------------------------------------------------
+
+      // Sync header dropdown
+      document.getElementById('header-clinic-select').value = clinicName; 
+      
+      loadClinicData(clinicName); 
+      document.getElementById('clinic-modal').style.display = 'none'; 
+      switchTab('form', true); 
+    }
+
+    function loadClinicData(clinic) {
+      document.getElementById('clinicName').value = clinic;
+      document.getElementById('lbl-dynamic-clinic').textContent = clinic;
+      document.getElementById('status').innerHTML = 'Sedang memuatkan data ' + clinic + '...';
+      google.script.run.withSuccessHandler(populateFormFields).withFailureHandler(showError).getClinicData(document.getElementById('daerahName').value, clinic);
+    }
+
+    function parseValToNum(val) { if (val === 'Tiada' || val === '') return 0; return parseInt(val, 10) || 0; }
+
+    function handleDeviceCountChange(event, type, max) {
+      const sel = event.target;
+      const newVal = sel.value;
+      const oldVal = previousSelectValue;
+      const nN = parseValToNum(newVal);
+      const oN = parseValToNum(oldVal);
+
+      if(nN >= oN) { updateDeviceVisibility(type, newVal, max); updateTotals(); return; }
+
+      let html = '', fieldsToClear = [];
+      for(let i=nN+1; i<=oN; i++) {
+        const grp = document.getElementById(`group-${type}-${i}`);
+        if(!grp) continue;
+        let gH = '', hasD = false;
+        fieldInfo[type].forEach(f => {
+          const el = document.getElementById(f.id+i);
+          if(el && el.value) { hasD = true; gH += `<li>${f.label}: ${el.value}</li>`; fieldsToClear.push(f.id+i); }
+        });
+        if(hasD) html += `<div class="data-to-delete"><b>${grp.querySelector('h4').innerText}</b><ul>${gH}</ul></div>`;
+      }
+
+      if(html) {
+        const m = document.getElementById("warning-modal");
+        sel.value = oldVal;
+        document.getElementById("warning-modal-data").innerHTML = html;
+        m.style.display = "block";
+        document.getElementById("warning-modal-hapus").onclick = () => {
+          fieldsToClear.forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+          sel.value = newVal;
+          updateDeviceVisibility(type, newVal, max);
+          updateTotals();
+          m.style.display = "none";
+        };
+      } else {
+        updateDeviceVisibility(type, newVal, max);
+        updateTotals();
+      }
+    }
+
+    function updateDeviceVisibility(type, count, max) {
+      let num = parseValToNum(count);
+      for(let i=1; i<=max; i++) {
+        const el = document.getElementById(`group-${type}-${i}`);
+        if(el) el.style.display = (i<=num)?'block':'none';
+      }
+    }
+
+    function populateFormFields(data) {
+      if(data.error) { showError(data.error); return; }
+      
+      const allInputs = document.querySelectorAll('#main-form input:not([type=hidden]), #main-form select');
+      allInputs.forEach(el => el.value = '');
+
+      for(const k in data) {
+        const el = document.getElementById(k);
+        if(el) {
+          let v = data[k];
+          if(v===null||v===undefined) v = (el.tagName==='SELECT'&&el.options[0])?el.options[0].value:'';
+          el.value = v;
+        }
+      }
+      
+      setTimeout(() => {
+        handleStatusChange();
+            updateDeviceVisibility('laptopKaunter', document.getElementById('bilLaptopKaunter').value, 6);
+            updateDeviceVisibility('desktopKaunter', document.getElementById('bilDesktopKaunter').value, 6);
+            updateDeviceVisibility('laptopRawatan', document.getElementById('bilLaptopRawatan').value, 15);
+            updateDeviceVisibility('desktopRawatan', document.getElementById('bilDesktopRawatan').value, 15);
+            updateTotals();
+            isFormDirty = false; // Reset dirty flag after loading data
+        }, 0);
+        document.getElementById('status').innerHTML = '';
+      }
+
+    function updateTotals() {
+      let t = 0;
+      document.querySelectorAll('.staff-count').forEach(s => { const v=s.value; if(v!=='Tiada'&&v!=='') t+=parseInt(v)||0; });
+      document.getElementById('jumlahStaf').value = t;
+      const getVal = (id) => parseValToNum(document.getElementById(id)?.value);
+      const kc = getVal('bilLaptopKaunter') + getVal('bilDesktopKaunter');
+      document.getElementById('jumlahKomputerKaunter').value = kc;
+      const kr = getVal('bilLaptopRawatan') + getVal('bilDesktopRawatan');
+      document.getElementById('jumlahKomputerRawatan').value = kr;
+      document.getElementById('jumlahKomputerKeseluruhan').value = kc + kr;
+    }
+
+    function handleFormSubmit(e) {
+      if(e) e.preventDefault();
+      
+      // --- VALIDATION (Replaces Alert with Modal) ---
+      const requiredFields = ['statusKlinik', 'namaPIC', 'noTelPIC'];
+      let isValid = true;
+      let firstErrorField = null;
+      document.querySelectorAll('.input-error').forEach(el => el.classList.remove('input-error'));
+
+      requiredFields.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || !el.value.trim()) {
+          el.classList.add('input-error');
+          isValid = false;
+          if (!firstErrorField) firstErrorField = el;
+        }
+      });
+
+      if (!isValid) {
+        // If they tried to "Simpan & Go", but validation failed, cancel the "Go" part
+        pendingNavigationAction = null; 
+        
+        // Show Custom Validation Modal
+        document.getElementById('validation-modal').style.display = 'block';
+        
+        // Scroll logic (optional, happens behind modal but good for UX)
+        if(firstErrorField) {
+            const parentContent = firstErrorField.closest('.collapsible-content');
+            if(parentContent && parentContent.style.display !== 'block') {
+                parentContent.style.display = 'block'; 
+            }
+            firstErrorField.scrollIntoView({behavior: 'smooth', block: 'center'});
+        }
+        return; 
+      }
+
+      const btn = document.getElementById('submit-button');
+      const status = document.getElementById('status');
+      
+      if(!document.getElementById('clinicName').value) return alert("Sila pilih klinik dahulu!");
+
+      btn.disabled = true;
+      status.innerHTML = '<span class="loading" style="display:block;text-align:center;">Sedang menyimpan...</span>';
+      
+      const fd = {};
+      const coreIds = ['daerahName','clinicName','statusKlinik','namaPIC','noTelPIC',
+                       'jumlahStaf','jumlahKomputerKaunter','jumlahKomputerRawatan','jumlahKomputerKeseluruhan',
+                       'pakarPergigian','pegawaiTetap','pegawaiKontrak','juruterapi','juruteknologi',
+                       'pppTetap','pppKontrak','ppkTetap','ppkKontrak','pembantuTadbir',
+                       'bilMyKadReader','bilLaptopKaunter','bilDesktopKaunter',
+                       'bilDCCU','bilLaptopRawatan','bilDesktopRawatan'];
+      
+      coreIds.forEach(id => { const el = document.getElementById(id); if(el) fd[id] = el.value; });
+
+      const gatherDevice = (type, count) => {
+         const ucType = type.charAt(0).toUpperCase() + type.slice(1);
+         const fields = ['hostname','statusAset','jenisSambungan','download','upload','adaPrinter','statusPrinter'];
+         for(let i=1; i<=count; i++) {
+            fields.forEach(f => {
+               const id = f + ucType + i;
+               const el = document.getElementById(id);
+               if(el) fd[id] = el.value;
+            });
+         }
+      };
+
+      gatherDevice('laptopKaunter', 6);
+      gatherDevice('desktopKaunter', 6);
+      gatherDevice('laptopRawatan', 15);
+      gatherDevice('desktopRawatan', 15);
+
+      google.script.run.withSuccessHandler(showSuccess).withFailureHandler(showError).saveData(fd);
+    }
+
+    function showSuccess() {
+      isFormDirty = false; 
+      document.getElementById('status').innerHTML = '';
+      
+      // --- NEW: Refresh Dashboard immediately after save ---
+      loadDashboardData(); 
+      // ----------------------------------------------------
+
+      // CHECK: If we have a pending navigation (User clicked "Simpan" in Unsaved Modal)
+      if (pendingNavigationAction) {
+        pendingNavigationAction();
+        pendingNavigationAction = null; 
+      } else {
+        // Normal Save: Show Success Modal
+        document.getElementById('data-container').style.display = 'none';
+        document.getElementById('success-modal').style.display = 'block';
+      }
+      
+      document.getElementById('submit-button').disabled = false;
+    }
+
+    function showError(msg) {
+      const s = document.getElementById('status');
+      s.innerHTML = `<span class="text-error" style="display:block;text-align:center;">${msg}</span>`;
+      document.getElementById('submit-button').disabled = false;
+      // If validation/save failed, we must clear pending action so user isn't forced to leave later
+      pendingNavigationAction = null;
+    }
+
+    window.addEventListener('load', () => {
+      // Inject HTML for loops
+      document.getElementById('container-laptopKaunter').innerHTML = generateDeviceHtml('laptopKaunter', 6, 'Laptop Kaunter');
+      document.getElementById('container-desktopKaunter').innerHTML = generateDeviceHtml('desktopKaunter', 6, 'Desktop Kaunter');
+      document.getElementById('container-laptopRawatan').innerHTML = generateDeviceHtml('laptopRawatan', 15, 'Laptop Bilik Rawatan');
+      document.getElementById('container-desktopRawatan').innerHTML = generateDeviceHtml('desktopRawatan', 15, 'Desktop Bilik Rawatan');
+
+      document.querySelectorAll('.staff-count').forEach(s => s.onchange = updateTotals);
+      
+      const setupDev = (id, type, max) => {
+        const el = document.getElementById(id);
+        if(!el) return;
+        el.onfocus = function() { previousSelectValue = this.value; };
+        el.onchange = (e) => handleDeviceCountChange(e, type, max);
+      };
+      setupDev('bilLaptopKaunter', 'laptopKaunter', 6);
+      setupDev('bilDesktopKaunter', 'desktopKaunter', 6);
+      setupDev('bilLaptopRawatan', 'laptopRawatan', 15);
+      setupDev('bilDesktopRawatan', 'desktopRawatan', 15);
+
+      // Track form changes
+      document.getElementById('main-form').addEventListener('change', () => { isFormDirty = true; });
+      document.getElementById('main-form').addEventListener('input', () => { isFormDirty = true; });
+
+      // --- NEW: Status Change Logic ---
+      const statusSel = document.getElementById('statusKlinik');
+      if(statusSel) {
+        statusSel.addEventListener('change', handleStatusChange);
+      }
+
+      // Handle Browser Refresh/Close Tab
+      window.onbeforeunload = function (e) {
+        if (isFormDirty) { e.preventDefault(); e.returnValue = ''; }
+      };
+
+      // Unsaved Modal Button Logic
+      document.getElementById('btn-unsaved-buang').onclick = handleDiscardAndGo;
+      document.getElementById('btn-unsaved-simpan').onclick = handleSaveAndGo;
+
+      document.querySelectorAll('.collapsible-header').forEach(h => {
+        h.addEventListener('click', function() {
+          this.classList.toggle('active');
+          let c = this.nextElementSibling;
+          c.style.display = (c.style.display==='block')?'none':'block';
+        });
+      });
+
+      const modals = ['help','hostname','connection','warning','success','clinic','validation','unsaved'];
+      modals.forEach(m => {
+        const mod = document.getElementById(`${m}-modal`);
+        const cl = document.getElementById(`${m}-modal-close`);
+        const closeFn = () => {
+          mod.style.display = "none";
+          if(m==='success') {
+            document.getElementById('data-container').style.display = 'block';
+            document.getElementById('submit-button').disabled = false;
+          }
+        };
+        if(cl) cl.onclick = closeFn;
+        if(m==='success') document.getElementById('success-modal-close').onclick = closeFn;
+        // Prevent clicking outside for important modals
+        if(m !== 'unsaved' && m !== 'validation') {
+            window.addEventListener('click', (e) => { if(e.target==mod) mod.style.display="none"; });
+        }
+      });
+
+      document.body.addEventListener('click', (e) => {
+        if(e.target.classList.contains('speed-help-icon')) document.getElementById('help-modal').style.display='block';
+        if(e.target.classList.contains('host-help-icon')) document.getElementById('hostname-modal').style.display='block';
+        if(e.target.classList.contains('conn-help-icon')) document.getElementById('connection-modal').style.display='block';
+      });
+
+      document.getElementById('success-modal-reload').onclick = () => {
+        window.open(document.querySelector('meta[name="app-url"]').content, '_top');
+      };
+    });
+  </script>
+</body>
+</html>
